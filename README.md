@@ -47,6 +47,55 @@ memerlukan akaun/API key penyedia sendiri.
 Untuk penyedia API, `/providers` mengesahkan konfigurasi sahaja; endpoint
 sebenar hanya diuji apabila model dipanggil.
 
+## Autonomi kendiri (kawalan pemilik)
+
+GHOST kini menyambungkan enjin autonomi (`core/autonomy`) ke CLI. Ia boleh
+merancang, menyimpan, menjadual dan melaksanakan tugas read-only yang telah
+dibenarkan oleh pemilik — tanpa bantuan manusia setiap kali.
+
+Arahan baharu:
+
+- `/tasks [status]` — senarai tugas autonomi.
+- `/task add [--priority low|normal|high|urgent] [--risk 1-4] TAJUK` — daftar tugas.
+- `/task start|done|fail|block ID` dan `/task show ID` — kemas kini/lihat tugas.
+- `/schedule ID ISO8601` atau `/schedule ID +30m` — jadualkan tugas.
+- `/due` — jalankan tugas yang sudah tiba masa.
+- `/tools TAJUK` — cadang alat untuk tugasan.
+- `/run ID TOOL` — jalankan alat dibenarkan (perlu kebenaran pemilik).
+- `/owner status|list|setup|grant|revoke` — kawalan pemilik.
+- `/autoplan OBJEKTIF` — minta AI merancang, kemudian daftar langkah sebagai tugas.
+
+Aliran contoh:
+
+```text
+/owner setup                     # sekali sahaja: passphrase pemilik
+/task add Inspect system information
+/owner grant                     # skop mesti sama tepat dengan tajuk tugas
+/schedule 1 +1m
+/due
+```
+
+Model keselamatan:
+
+- Hanya arahan tetap dalam `SAFE_COMMANDS` (`uname`, `whoami`, `uptime`, `df`,
+  `free`, `ps`) boleh dijalankan. Tiada shell, tiada argumen daripada pengguna.
+- Setiap perlaksanaan memerlukan kebenaran pemilik aktif dengan skop `exact_task`
+  yang sepadan. Tindakan Level 4 sentiasa disekat dan tidak boleh diluluskan sendiri.
+- Setiap perlaksanaan direkodkan dalam `execution_audit` di
+  `memory/ghost_autonomy.db` (diabaikan oleh Git).
+- Semasa GHOST dimulakan, tugas yang sudah tiba masa diproses secara automatik;
+  jika kebenaran tiada, ia dilaporkan sebagai disekat dan tidak dijalankan.
+- `/autoplan` hanya merancang dan mendaftar tugas; ia tidak melaksanakan apa-apa.
+  Guna `/schedule` dan `/due` selepas semakan pemilik.
+
+Pengesahan pemilik boleh juga disediakan dari terminal:
+
+```sh
+python3 core/autonomy/owner_auth.py setup
+python3 core/autonomy/owner_auth.py status
+python3 core/autonomy/owner_authorization.py list
+```
+
 Aliran `/collab` membuat satu panggilan draf, satu panggilan semakan bagi setiap
 penyedia tambahan, kemudian satu panggilan rumusan. Jika hanya dua penyedia
 dipilih, penyedia pertama juga menghasilkan rumusan akhir.
@@ -230,6 +279,19 @@ Langkah untuk APK release yang mengekalkan tandatangan lama:
 
 Builds memerlukan rangkaian untuk memuat turun dependencies Android. Tiada
 signing key disimpan dalam repo.
+
+## Ujian
+
+Jalankan keseluruhan suite ujian Python dari akar projek:
+
+```sh
+python3 -m unittest discover -s core -p 'test_*.py' -v
+```
+
+Workflow GitHub `GHOST Python Tests` menjalankan suite yang sama pada setiap
+push atau pull request yang menyentuh `core/`, `memory/` atau workflow itu.
+Ujian autonomi menggunakan pangkalan data sementara dan tidak menyentuh memori
+sebenar.
 
 ## Keperluan pilihan daripada pemilik
 

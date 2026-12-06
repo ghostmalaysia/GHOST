@@ -16,6 +16,7 @@ import ghost_memory as local_memory
 from cloud_memory import CloudMemory
 from core.intelligence.reasoning_engine import ask_reasoning
 from core.learning.learn_loop import learn_topic
+from core.autonomy import agent
 
 
 def load_identity():
@@ -316,17 +317,31 @@ def show_help():
     print("/forget ID    - Padam Local Memory sahaja")
     print("/forgetcloud UUID - Padam Cloud Memory milik pemilik")
     print("/clear        - Reset perbualan")
-    print("/exit         - Keluar\n")
+    print("/exit         - Keluar")
+    print("\n--- AUTONOMI (kawalan pemilik) ---")
+    for line in agent.help_lines():
+        print(line)
+    print()
 
 
 def main():
     identity = load_identity()
     cloud = connect_cloud()
 
+    try:
+        agent.initialize()
+    except Exception as error:
+        print("GHOST: Modul autonomi tidak tersedia:", error)
+
     messages = [{"role": "system", "content": identity}]
 
     print("\nGHOST LOCAL AI — CLOUD MEMORY EDITION")
     show_help()
+
+    try:
+        agent.process_due(announce=False)
+    except Exception as error:
+        print("GHOST: Autonomi semasa mula gagal:", error)
 
     while True:
         try:
@@ -337,6 +352,14 @@ def main():
             break
 
         if not user_text:
+            continue
+
+        if agent.handle_command(
+            user_text,
+            memory_context_provider=lambda query: build_memory_context(
+                find_relevant_memories(query, cloud)
+            ),
+        ):
             continue
 
         command = user_text.lower()

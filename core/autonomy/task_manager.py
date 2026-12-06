@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -17,12 +18,25 @@ def connect():
     return connection
 
 
+@contextmanager
+def session():
+    db = connect()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def initialize():
-    with connect() as db:
+    with session() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,6 +55,8 @@ def initialize():
 
 
 def add_task(title, description="", priority="normal", risk_level=1):
+    initialize()
+
     if not isinstance(title, str) or not title.strip():
         raise ValueError("Task title is required.")
 
@@ -54,7 +70,7 @@ def add_task(title, description="", priority="normal", risk_level=1):
     approval_status = "pending" if approval_required else "not_required"
     timestamp = now()
 
-    with connect() as db:
+    with session() as db:
         cursor = db.execute("""
             INSERT INTO tasks (
                 title, description, priority, status,
@@ -76,10 +92,12 @@ def add_task(title, description="", priority="normal", risk_level=1):
 
 
 def list_tasks(status=None):
+    initialize()
+
     if status is not None and status not in STATUSES:
         raise ValueError("Invalid task status.")
 
-    with connect() as db:
+    with session() as db:
         if status:
             rows = db.execute("""
                 SELECT * FROM tasks
@@ -109,14 +127,31 @@ def list_tasks(status=None):
     return [dict(row) for row in rows]
 
 
+def get_task(task_id):
+    initialize()
+
+    if type(task_id) is not int or task_id < 1:
+        raise ValueError("Invalid task ID.")
+
+    with session() as db:
+        row = db.execute(
+            "SELECT * FROM tasks WHERE id = ?",
+            (task_id,)
+        ).fetchone()
+
+    return dict(row) if row is not None else None
+
+
 def update_status(task_id, status):
+    initialize()
+
     if type(task_id) is not int or task_id < 1:
         raise ValueError("Invalid task ID.")
 
     if status not in STATUSES:
         raise ValueError("Invalid task status.")
 
-    with connect() as db:
+    with session() as db:
         task = db.execute(
             "SELECT risk_level, approval_status FROM tasks WHERE id = ?",
             (task_id,)
@@ -128,7 +163,7 @@ def update_status(task_id, status):
         if status == "in_progress":
             if task["risk_level"] == 4:
                 raise PermissionError(
-                    "Level 4 task requires owner approval first."
+                    "Tugasan Level 4 memerlukan kelulusan pemilik khusus."
                 )
 
         db.execute("""
@@ -141,7 +176,7 @@ def update_status(task_id, status):
 
 
 def summary():
-    with connect() as db:
+    with session() as db:
         rows = db.execute("""
             SELECT status, COUNT(*) AS total
             FROM tasks

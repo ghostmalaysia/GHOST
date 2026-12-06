@@ -1,0 +1,33 @@
+name: GHOST Python Tests
+
+on:
+  push:
+    paths:
+      - "core/**"
+      - "memory/**"
+      - ".github/workflows/python-tests.yml"
+  pull_request:
+    paths:
+      - "core/**"
+      - "memory/**"
+      - ".github/workflows/python-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run test suite
+        run: python -m unittest discover -s core -p "test_*.py" -v

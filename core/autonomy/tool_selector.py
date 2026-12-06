@@ -1,10 +1,20 @@
 from pathlib import Path
-import json
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 KNOWLEDGE_FILE = BASE_DIR / "memory" / "tool_knowledge.json"
 
 PROFILES = [
+    {
+        "name": "system_diagnostics",
+        "keywords": [
+            "system information", "system info", "inspect system",
+            "system status", "uptime", "disk space", "disk usage",
+            "memory usage", "free memory", "running process",
+            "process list", "whoami", "identity", "diagnostic"
+        ],
+        "tools": ["uname", "whoami", "uptime", "df", "free", "ps"],
+        "reason": "Read-only system diagnostics"
+    },
     {
         "name": "network_discovery",
         "keywords": ["scan network", "network scan", "discover hosts", "port scan", "nmap"],
@@ -63,9 +73,10 @@ PROFILES = [
 
 
 def load_knowledge():
-    if not KNOWLEDGE_FILE.exists():
-        raise FileNotFoundError("Tool Knowledge Base not found.")
-    return json.loads(KNOWLEDGE_FILE.read_text())
+    # Fall back to the static registry when no generated knowledge file
+    # exists yet, so the selector works on a fresh install.
+    from core.autonomy.tool_registry import load_knowledge as base_knowledge
+    return base_knowledge()
 
 
 def select_tools(task):

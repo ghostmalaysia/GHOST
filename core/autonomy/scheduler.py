@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,9 +11,23 @@ DB_PATH = (
 
 
 def connect():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DB_PATH)
     db.row_factory = sqlite3.Row
     return db
+
+
+@contextmanager
+def session():
+    db = connect()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def now():
@@ -20,7 +35,7 @@ def now():
 
 
 def initialize():
-    with connect() as db:
+    with session() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS schedules (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,7 +67,7 @@ def schedule_task(task_id, run_at):
     if scheduled_time.tzinfo is None:
         raise ValueError("Timezone is required. Use UTC offset.")
 
-    with connect() as db:
+    with session() as db:
         task = db.execute(
             "SELECT id FROM tasks WHERE id = ?",
             (task_id,)
@@ -78,7 +93,7 @@ def schedule_task(task_id, run_at):
 def due_schedules():
     current = now()
 
-    with connect() as db:
+    with session() as db:
         rows = db.execute("""
             SELECT
                 schedules.id AS schedule_id,
@@ -103,7 +118,7 @@ def mark_completed(schedule_id):
     if type(schedule_id) is not int or schedule_id < 1:
         raise ValueError("Invalid schedule ID.")
 
-    with connect() as db:
+    with session() as db:
         cursor = db.execute("""
             UPDATE schedules
             SET status = 'completed',

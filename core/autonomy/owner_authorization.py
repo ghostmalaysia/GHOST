@@ -13,6 +13,34 @@ from core.autonomy import owner_auth, tool_registry
 DB_FILE = BASE_DIR / "memory" / "ghost_autonomy.db"
 KNOWLEDGE_FILE = tool_registry.KNOWLEDGE_FILE
 
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS owner_permissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    permission_name TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    environment TEXT NOT NULL,
+    scope_type TEXT NOT NULL,
+    scope_value TEXT NOT NULL,
+    max_risk_level INTEGER NOT NULL,
+    granted_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    revoked_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS authorization_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    permission_id INTEGER,
+    event TEXT NOT NULL,
+    details TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_owner_permissions_lookup
+    ON owner_permissions (tool_name, environment, scope_value, status);
+"""
+
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -22,6 +50,38 @@ def connect():
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def ensure_schema():
+    DB_FILE.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        conn.executescript(_SCHEMA)
+        conn.commit()
+    finally:
+        conn.close()
+    return True
+
+
+def permission_summary():
+    ensure_schema()
+    conn = connect()
+    try:
+        rows = conn.execute("""
+            SELECT status, COUNT(*) AS total
+            FROM owner_permissions
+            GROUP BY status
+        """).fetchall()
+    finally:
+        conn.close()
+
+    result = {"active": 0, "revoked": 0}
+    for row in rows:
+        result[row["status"]] = row["total"]
+    result["total"] = sum(
+        value for key, value in result.items() if key != "total"
+    )
+    return result
 
 
 def owner_confirmation(action):
@@ -72,6 +132,8 @@ def grant_permission(
     max_risk_level,
     expires_hours=None
 ):
+    ensure_schema()
+
     if not all(isinstance(x, str) and x.strip() for x in (
         permission_name, tool_name, environment, scope_value
     )):
@@ -151,6 +213,7 @@ def check_permission(task, tool_name, environment, risk_level):
     if not 1 <= int(risk_level) <= 3:
         return False
 
+    ensure_schema()
     conn = connect()
 
     try:
@@ -199,6 +262,7 @@ def revoke_permission(permission_id):
     if int(permission_id) <= 0:
         raise ValueError("Invalid permission ID.")
 
+    ensure_schema()
     conn = connect()
 
     try:
@@ -245,6 +309,7 @@ def revoke_permission(permission_id):
 
 
 def list_permissions():
+    ensure_schema()
     conn = connect()
 
     try:

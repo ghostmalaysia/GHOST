@@ -11,6 +11,8 @@
 memory/*.db
 memory/*.sqlite
 memory/*.sqlite3
+memory/tool_inventory.json
+memory/tool_knowledge.json
 
 # AI model files
 *.gguf
