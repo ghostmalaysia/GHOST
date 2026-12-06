@@ -249,7 +249,8 @@ Vault ini bukan pengurus kata laluan bertauliah dan belum diaudit secara
 bebas. PIN tidak boleh dipulihkan tanpa memadam data aplikasi. Jangan simpan
 rahsia bernilai tinggi di sini.
 
-Skrin dashboard mempunyai butang **CHECK FOR UPDATE**. Ia menyemak GitHub
+Skrin dashboard menyemak GitHub Releases secara automatik semasa aplikasi dibuka
+dan mempunyai butang **CHECK FOR UPDATE** untuk semakan manual. Ia menyemak
 Releases terkini untuk repositori `ghostmalaysia/GHOST`, membandingkan versi,
 memuat turun APK dan fail `ghost-apk-sha256.txt`, serta mengesahkan SHA-256
 sebelum membuka pemasang sistem. Android masih meminta pengesahan pemasangan;
@@ -271,7 +272,7 @@ Langkah untuk APK release yang mengekalkan tandatangan lama:
 3. Pastikan branch `feature/ghost-security-center` mengandungi kemas kini ini,
    kemudian jalankan workflow **GHOST Android Build** secara manual dari branch
    tersebut. Workflow itu juga menerbitkan APK dan checksum ke GitHub Release
-   `v0.2.0` supaya butang **CHECK FOR UPDATE** dalam aplikasi dapat mengesannya.
+    `v0.2.1` supaya butang **CHECK FOR UPDATE** dalam aplikasi dapat mengesannya.
 4. Pasang APK release yang dihasilkan. Jika tandatangan berbeza daripada APK
    lama, Android akan menolak kemas kini — padam aplikasi lama dahulu. Untuk
    versi seterusnya, naikkan `versionCode`, `versionName`, tag release dalam
