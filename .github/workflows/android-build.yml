@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ghost-android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-debug:
     runs-on: ubuntu-latest
@@ -44,7 +48,9 @@ jobs:
           if-no-files-found: error
 
   build-release:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/ghost-security-center'
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -63,6 +69,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+
+      - name: Read app version
+        id: version
+        run: |
+          set -eu
+          VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android-companion/app/build.gradle.kts | head -n1)"
+          CODE="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' android-companion/app/build.gradle.kts | head -n1)"
+          test -n "$VERSION"
+          test -n "$CODE"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "GHOST_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "GHOST_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "GHOST_TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "Building GHOST Security Center v$VERSION (versionCode $CODE)"
 
       - name: Prepare release keystore
         env:
@@ -124,14 +146,21 @@ jobs:
         run: |
           set -eu
           APK="android-companion/app/build/outputs/apk/release/app-release.apk"
-          TAG="v0.2.1"
+          TAG="$GHOST_TAG"
+          TITLE="GHOST Security Center v$GHOST_VERSION"
+          NOTES="Signed APK for GHOST Security Center v$GHOST_VERSION (versionCode $GHOST_VERSION_CODE). Install over an older signed build to update in place; Android asks for confirmation."
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" ghost-apk-sha256.txt --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
           else
             gh release create "$TAG" "$APK" ghost-apk-sha256.txt \
-              --title "GHOST Security Center v0.2.1" \
-              --notes "Signed APK released by the GHOST Android Build workflow."
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --latest
           fi
+
+          echo "Download: https://github.com/ghostmalaysia/GHOST/releases/download/$TAG/app-release.apk"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4

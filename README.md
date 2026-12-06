@@ -235,7 +235,7 @@ kongsi token dalam chat. Qwen dan server llama.cpp perlu disediakan berasingan.
 
 ## Android Security Center
 
-Modul `android-companion` kini berada dalam repo. Versi 0.2.0 menyediakan Vault
+Modul `android-companion` kini berada dalam repo. Versi 0.2.2 menyediakan Vault
 tempatan dengan PIN 8 digit yang disahkan melalui Android Keystore
 (AES-GCM). Rekod disulitkan pada peranti dan tidak dihantar kepada GHOST AI atau
 perkhidmatan awan. Skrin Audit hanya merekodkan peristiwa antara muka setempat,
@@ -257,26 +257,28 @@ sebelum membuka pemasang sistem. Android masih meminta pengesahan pemasangan;
 kemas kini senyap tidak disokong untuk APK yang dipasang terus. Jika checksum
 tidak sepadan, muat turun dibuang dan tiada pemasangan dibuka.
 
-Workflow GitHub membina APK debug pada push ke `android-companion/**`. Aliran
-release hanya berjalan secara manual dari branch
-`feature/ghost-security-center` dan memerlukan keystore asal supaya tandatangan
-APK sepadan dengan versi yang telah dipasang. Jangan hantar keystore, kata
-laluan atau secrets ke dalam chat atau repo.
+Workflow GitHub membina APK debug pada push ke `android-companion/**`. Untuk
+push ke branch `main` yang menyentuh `android-companion/**` atau workflow, APK
+release bertandatangan dibina dan diterbitkan secara automatik ke GitHub Release
+`v<versionName>` (contoh `v0.2.2`) bersama fail checksum. Ia menggunakan
+keystore asal supaya tandatangan sama dan kemas kini di tempat berfungsi. Jangan
+hantar keystore, kata laluan atau secrets ke dalam chat atau repo.
 
-Langkah untuk APK release yang mengekalkan tandatangan lama:
+Cara menerbitkan versi baharu:
 
-1. Tukar keystore asal kepada Base64 pada komputer pemilik (bukan dalam chat),
-   kemudian simpan sebagai GitHub Actions secret `GHOST_KEYSTORE_BASE64`.
-2. Simpan juga `GHOST_KEYSTORE_PASSWORD`, `GHOST_KEY_ALIAS` dan
-   `GHOST_KEY_PASSWORD` sebagai secrets repository.
-3. Pastikan branch `feature/ghost-security-center` mengandungi kemas kini ini,
-   kemudian jalankan workflow **GHOST Android Build** secara manual dari branch
-   tersebut. Workflow itu juga menerbitkan APK dan checksum ke GitHub Release
-    `v0.2.1` supaya butang **CHECK FOR UPDATE** dalam aplikasi dapat mengesannya.
-4. Pasang APK release yang dihasilkan. Jika tandatangan berbeza daripada APK
-   lama, Android akan menolak kemas kini — padam aplikasi lama dahulu. Untuk
-   versi seterusnya, naikkan `versionCode`, `versionName`, tag release dalam
-   workflow dan versi rujukan dalam `UpdateChecker`/`MainActivity` serentak.
+1. Pastikan secrets `GHOST_KEYSTORE_BASE64`, `GHOST_KEYSTORE_PASSWORD`,
+   `GHOST_KEY_ALIAS` dan `GHOST_KEY_PASSWORD` sudah diset (sekali sahaja).
+2. Naikkan `versionCode` dan `versionName` dalam
+   `android-companion/app/build.gradle.kts`, dan kemas kini versi rujukan dalam
+   `UpdateChecker`/`MainActivity`.
+3. Commit dan push ke `main`. Workflow membaca `versionName`, membina APK release
+   bertandatangan, dan menerbitkan atau mengemas kini release `v<version>`
+   serta menandakannya sebagai *latest*.
+4. Muat turun terus daripada
+   `https://github.com/ghostmalaysia/GHOST/releases/latest/download/app-release.apk`.
+   Pemasangan atas versi lama yang sama tandatangan akan dinaik taraf di tempat;
+   Android hanya meminta pengesahan. Aplikasi menyemak release *latest* yang sama
+   secara automatik.
 
 Builds memerlukan rangkaian untuk memuat turun dependencies Android. Tiada
 signing key disimpan dalam repo.
